@@ -33,7 +33,9 @@ async function main() {
   try {
     const lock = await client.getMailboxLock('INBOX');
     try {
-      const uids = (await client.search({ seen: false }, { uid: true })) || [];
+      // Ask Gmail for unread sign-up/unsubscribe emails only; other mail in the inbox is never opened.
+      const query = `is:unread subject:(${config.SIGNUP_SUBJECT} OR ${config.STOP_SUBJECT})`;
+      const uids = (await client.search({ gmailRaw: query }, { uid: true })) || [];
       const messages = [];
       for (const uid of uids) {
         const msg = await client.fetchOne(uid, { source: true }, { uid: true });
