@@ -2,7 +2,7 @@ name: Daily attendance reports
 
 on:
   schedule:
-    - cron: '0 5 * * *'   # 05:00 UTC = 10:00 AM Pakistan time
+    - cron: '0 2 * * *'   # 02:00 UTC = 7:00 AM Pakistan time
   workflow_dispatch:
 
 permissions:
