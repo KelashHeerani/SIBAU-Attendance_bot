@@ -24,6 +24,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Use smaller network packets (the portal drops large ones from abroad)
+        run: |
+          dev=$(ip route show default | awk '{print $5; exit}')
+          sudo ip link set dev "$dev" mtu 1280
+          sudo sysctl -w net.ipv4.tcp_mtu_probing=1
+
       - run: npm ci
 
       - name: Read sign-up emails

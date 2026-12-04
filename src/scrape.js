@@ -59,6 +59,7 @@ async function scrapeAttendance(browser, cmsId, password) {
         r => r.request().method() === 'POST' && r.url().includes('wpAttendance.aspx') && r.request().resourceType() === 'document'
       );
       const switched = page.waitForEvent('framenavigated', f => f === page.mainFrame());
+      switched.catch(() => {}); // if the POST times out first, don't crash on this one too
       await page.click(SHOW_BUTTON, { noWaitAfter: true });
       const res = await posted;
       log(`subject ${report.length + 1}/${subjects.length}: server answered ${res.status()}`);
