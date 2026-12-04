@@ -17,7 +17,9 @@ function launchBrowser() {
 async function scrapeAttendance(browser, cmsId, password) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  page.setDefaultTimeout(90_000);
+  page.setDefaultTimeout(150_000);
+  const t0 = Date.now();
+  const log = msg => process.env.SCRAPE_TIMINGS && console.log(`  [${((Date.now() - t0) / 1000).toFixed(1)}s] ${msg}`);
   let step = 'opening portal';
   try {
     await page.goto(PORTAL_URL, { waitUntil: 'domcontentloaded' });
@@ -25,7 +27,8 @@ async function scrapeAttendance(browser, cmsId, password) {
     step = 'logging in';
     await page.fill('#txtuid', cmsId);
     await page.fill('#txtpwd', password);
-    await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+    await Promise.all([page.waitForEvent('domcontentloaded'), page.keyboard.press('Enter')]);
+    log('login submitted');
 
     const attendanceLink = page.locator('a[href*="wpAttendance.aspx"]').first();
     try {
@@ -36,8 +39,9 @@ async function scrapeAttendance(browser, cmsId, password) {
     }
 
     step = 'opening attendance page';
-    await Promise.all([page.waitForEvent('load'), attendanceLink.click()]);
+    await attendanceLink.click({ noWaitAfter: true });
     await page.waitForSelector(COURSE_SELECT);
+    log('attendance page ready');
 
     const subjects = await page.$$eval(`${COURSE_SELECT} option`, opts =>
       opts.filter(o => o.value && o.value !== '0').map(o => ({ value: o.value, name: o.text.trim() }))
@@ -49,7 +53,17 @@ async function scrapeAttendance(browser, cmsId, password) {
       step = `reading "${subject.name}"`;
       await page.selectOption(COURSE_SELECT, subject.value); // no postback here
       // The button submits the form and reloads the page with that course's attendance.
-      await Promise.all([page.waitForEvent('load'), page.click(SHOW_BUTTON)]);
+      // Wait for the server's answer to the form post rather than the page's 'load' event,
+      // which can hang on slow side resources when run far from the portal.
+      const posted = page.waitForResponse(
+        r => r.request().method() === 'POST' && r.url().includes('wpAttendance.aspx') && r.request().resourceType() === 'document'
+      );
+      const switched = page.waitForEvent('framenavigated', f => f === page.mainFrame());
+      await page.click(SHOW_BUTTON, { noWaitAfter: true });
+      const res = await posted;
+      log(`subject ${report.length + 1}/${subjects.length}: server answered ${res.status()}`);
+      await switched; // the new page has replaced the old one
+      await page.waitForLoadState('domcontentloaded');
       await page.waitForSelector(COURSE_SELECT);
 
       const used = await page.$$eval(GRID_ROWS, rows => {
