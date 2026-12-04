@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance Alerts</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <style>
+    :root { --bg:#f4f6fb; --card:#fff; --text:#1d2433; --muted:#667085; --accent:#2f5bea; --ok:#1e7d4f; --warn:#b42318; --border:#e3e7ef; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0f1420; --card:#171e2e; --text:#e8ecf5; --muted:#98a2b3; --accent:#6d8dff; --ok:#4ccb8a; --warn:#ff7a6b; --border:#2a3346; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    main { max-width: 440px; margin: 0 auto; padding: 32px 16px 48px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; }
+    .spots { display:flex; justify-content:space-between; align-items:center; font-size:.95rem; }
+    .bar { height:8px; background:var(--border); border-radius:4px; margin-top:8px; overflow:hidden; }
+    .bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
+    label { display:block; font-weight:600; font-size:.9rem; margin:14px 0 6px; }
+    input { width:100%; padding:12px; font-size:1rem; border:1px solid var(--border); border-radius:10px; background:transparent; color:var(--text); }
+    input:focus { outline:2px solid var(--accent); border-color:transparent; }
+    button, .btn { display:block; width:100%; padding:13px; margin-top:18px; font-size:1rem; font-weight:600; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; text-align:center; text-decoration:none; }
+    .btn.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); margin-top:10px; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .hint { color:var(--muted); font-size:.85rem; margin-top:8px; }
+    .error { color:var(--warn); font-size:.9rem; margin-top:10px; }
+    .full { text-align:center; color:var(--warn); font-weight:600; }
+    ol { padding-left: 20px; margin: 8px 0; }
+    textarea { width:100%; height:90px; font-family:monospace; font-size:.75rem; padding:8px; border:1px solid var(--border); border-radius:8px; background:transparent; color:var(--text); }
+    .hidden { display:none; }
+    details summary { cursor:pointer; font-weight:600; }
+    footer { text-align:center; color:var(--muted); font-size:.8rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>📊 Attendance Alerts</h1>
+  <p class="sub">Get your CMS attendance (absent minutes per subject) emailed to you every morning.</p>
+
+  <div class="card">
+    <div class="spots"><span>Spots taken</span><strong id="spots">…</strong></div>
+    <div class="bar"><div id="spotsBar"></div></div>
+  </div>
+
+  <div class="card hidden" id="fullCard">
+    <p class="full">😔 Sorry, all spots are taken.</p>
+    <p class="hint" style="text-align:center">This bot is limited to a small group of friends.</p>
+  </div>
+
+  <div class="card hidden" id="setupCard">
+    <p class="full">The bot isn't set up yet. Check back soon.</p>
+  </div>
+
+  <form class="card hidden" id="signupForm" autocomplete="off">
+    <label for="cmsId">CMS ID</label>
+    <input id="cmsId" placeholder="023-23-0000" required>
+    <label for="password">Portal password</label>
+    <input id="password" type="password" required>
+    <p class="hint">🔒 Your password is encrypted on this page before it leaves your phone. Only the bot can read it.</p>
+    <button type="submit" id="submitBtn">Sign me up</button>
+    <p class="error hidden" id="formError"></p>
+  </form>
+
+  <div class="card hidden" id="sendCard">
+    <h3 style="margin-top:0">Almost done: send the email 📩</h3>
+    <ol>
+      <li>Tap a button below. An email to the bot opens, already filled in.</li>
+      <li>Send it <strong>from the email address where you want your reports</strong>. Don't change the message.</li>
+      <li>Within about 30 minutes you'll get a welcome email with your first report.</li>
+    </ol>
+    <a class="btn" id="gmailLink" target="_blank" rel="noopener">Open in Gmail</a>
+    <a class="btn secondary" id="mailtoLink">Open my email app</a>
+    <details style="margin-top:16px">
+      <summary>Buttons not working?</summary>
+      <p class="hint">Email this text to <strong id="botEmailText"></strong> with the subject <strong>ATTENDANCE-SIGNUP</strong>:</p>
+      <textarea id="tokenText" readonly></textarea>
+      <button type="button" class="btn secondary" id="copyBtn">Copy text</button>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Want to stop getting emails?</summary>
+      <p class="hint">Send an unsubscribe email from the address that gets your reports. Your details are deleted within about 30 minutes.</p>
+      <a class="btn secondary" id="stopLink">Unsubscribe</a>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>How does it work?</summary>
+      <ul class="hint">
+        <li>Every morning a bot logs into the CMS portal as you, reads your attendance and emails it to you.</li>
+        <li>Each subject allows 600 absent minutes; subjects with 120 minutes or less left are marked ⚠️.</li>
+        <li>Your CMS ID and password are stored encrypted. The bot only reads attendance and never changes anything.</li>
+        <li>If you change your portal password, just sign up again with the new one.</li>
+      </ul>
+    </details>
+  </div>
+
+  <footer>Made by students, for friends. Not an official university service.</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
