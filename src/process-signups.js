@@ -11,7 +11,9 @@ const { sendReport, sendNotice } = require('./mail');
 const TOKEN_RE = /\[\[\s*(v1\.[A-Za-z0-9_\-.\s]+?)\s*\]\]/;
 
 // Only trust the From address if Gmail verified the sender (stops forged sign-ups/unsubscribes).
-function senderVerified(parsed) {
+// Emails the bot account sent to itself have no such header, but Gmail labels them "Sent".
+function senderVerified(parsed, labels, from) {
+  if (from === config.requireEnv('GMAIL_USER').toLowerCase() && labels?.has('\\Sent')) return true;
   const results = [].concat(parsed.headers.get('authentication-results') || []).join(' ');
   return /\b(dkim|spf|dmarc)=pass\b/i.test(results);
 }
@@ -39,21 +41,21 @@ async function main() {
       const uids = (await client.search({ gmailRaw: query }, { uid: true })) || [];
       const messages = [];
       for (const uid of uids) {
-        const msg = await client.fetchOne(uid, { source: true }, { uid: true });
+        const msg = await client.fetchOne(uid, { source: true, labels: true }, { uid: true });
         const parsed = await simpleParser(msg.source);
         const subject = (parsed.subject || '').toUpperCase();
         if (subject.includes(config.SIGNUP_SUBJECT) || subject.includes(config.STOP_SUBJECT)) {
-          messages.push({ uid, parsed, subject });
+          messages.push({ uid, parsed, subject, labels: msg.labels });
         }
       }
       console.log(`${messages.length} sign-up/unsubscribe email(s) to process`);
 
-      for (const { uid, parsed, subject } of messages) {
+      for (const { uid, parsed, subject, labels } of messages) {
         const from = parsed.from?.value?.[0]?.address?.toLowerCase();
         let done = true; // false = leave it in the inbox and retry next run
 
         try {
-          if (!from || !senderVerified(parsed)) {
+          if (!from || !senderVerified(parsed, labels, from)) {
             console.log('Skipped: sender could not be verified');
           } else if (subject.includes(config.STOP_SUBJECT)) {
             const before = students.length;
