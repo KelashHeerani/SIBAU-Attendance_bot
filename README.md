@@ -10,7 +10,7 @@ Emails IBA Sukkur CMS attendance reports (absent minutes per subject, out of 600
 1. A student enters their CMS ID and password on the website. The page **encrypts them in the browser** with the bot's public key.
 2. The page opens an email to the bot's Gmail containing only the encrypted text. The student sends it from the address where they want reports.
 3. Every 30 minutes, **Process sign-ups** reads the bot's inbox, decrypts the sign-up, checks the login on the portal, adds the student (up to 20) and replies with their first report.
-4. Every day at 7:00 AM (PKT), **Daily attendance reports** emails each student their report.
+4. Every day at about 7:00 AM (PKT; the job starts at 6:45), **Daily attendance reports** emails each student their report.
 5. Students unsubscribe by sending an `ATTENDANCE-STOP` email (link on the site and in every report).
 
 Student data is kept in `data/students.enc`, encrypted. Only the private key (a GitHub secret) can read it. `docs/status.json` only shows how many spots are taken.

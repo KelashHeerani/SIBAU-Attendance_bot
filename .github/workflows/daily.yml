@@ -2,7 +2,7 @@ name: Daily attendance reports
 
 on:
   schedule:
-    - cron: '0 2 * * *'   # 02:00 UTC = 7:00 AM Pakistan time
+    - cron: '45 1 * * *'  # 01:45 UTC = 6:45 AM Pakistan time (GitHub often runs a bit late, so reports arrive by ~7:00)
   workflow_dispatch:
 
 permissions:
